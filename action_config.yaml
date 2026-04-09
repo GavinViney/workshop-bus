@@ -1,0 +1,65 @@
+# Action Mapper Configuration
+# Maps gesture events to actionable events
+# Philosophy: Decoupled from sensors, purely configuration-driven
+
+rules:
+  # Hand raised → Switch display to focus scene
+  - source: "workshop.sensors.kinect.gesture"
+    condition:
+      gesture: "hand_raised"
+      confidence_min: 0.8
+    actions:
+      - type: http
+        method: POST
+        endpoint: "http://localhost:8000/scene/activate"
+        payload:
+          scene: "focus"
+      # Optional: Dim WLED lights
+      - type: mqtt
+        topic: "workshop/lights/wled/command"
+        payload:
+          action: "set_scene"
+          scene: "focus"
+
+  # Hand lowered → Switch display to standard scene
+  - source: "workshop.sensors.kinect.gesture"
+    condition:
+      gesture: "hand_lowered"
+      confidence_min: 0.8
+    actions:
+      - type: http
+        method: POST
+        endpoint: "http://localhost:8000/scene/activate"
+        payload:
+          scene: "standard"
+      # Optional: Restore standard lighting
+      - type: mqtt
+        topic: "workshop/lights/wled/command"
+        payload:
+          action: "set_scene"
+          scene: "standard"
+
+  # Pointing gesture → Could trigger zoom, spotlight, etc. (future)
+  # - source: "workshop.sensors.kinect.gesture"
+  #   condition:
+  #     gesture: "pointing"
+  #     confidence_min: 0.7
+  #   actions:
+  #     - type: ir-command
+  #       device: "tv"
+  #       command: "zoom_in"
+
+  # Example: Hand raised could also trigger a Vessel skill
+  # - source: "workshop.sensors.kinect.gesture"
+  #   condition:
+  #     gesture: "hand_raised"
+  #   actions:
+  #     - type: vessel-skill
+  #       skill: "focus_mode"
+  #       intent: "Entering focus mode"
+
+# Notes:
+# - HTTP: Endpoint must be running (e.g., ViewShift /scene/activate)
+# - MQTT: Published to workshop bus, subscribers will pick it up
+# - IR: Sent to IRNode via workshop/ir/command topic
+# - Vessel: Commands sent to Vessel hub for intent processing

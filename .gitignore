@@ -1,0 +1,26 @@
+.env*
+__pycache__/
+*.pyc
+
+# Debug/utility scripts with hardcoded credentials
+check_*.py
+debug_*.py
+demo_*.py
+deploy_*.py
+final_*.py
+install_*.py
+list_*.py
+run_*.py
+show_*.py
+ssh_*.py
+system_*.py
+test_low_*.py
+test_recon*.py
+test_reconstruction*.py
+transfer.py
+FINAL_STATUS.md
+INSTALLATION_STATUS.md
+PROJECT_COMPLETION_NOTES.md
+SESSION_COMPLETE.md
+SYSTEM_READY_REPORT.md
+QUICK_START.md

@@ -1,0 +1,313 @@
+# Workshop Message Schema Registry
+# Central definition of all message types on the workshop bus
+# Format: JSON Schema for payload validation
+
+messages:
+  # ── KINECT SENSORS ──────────────────────────────────────────────────────
+
+  workshop.sensors.kinect.skeleton:
+    producer: kinect-hub
+    consumers: [vessel, viewshift, custom-apps]
+    description: "Full skeleton joint positions (30 Hz polling rate)"
+    schema:
+      type: object
+      required: [timestamp, joints, confidence]
+      properties:
+        timestamp:
+          type: integer
+          description: "Unix timestamp (milliseconds)"
+        joints:
+          type: object
+          description: "3D positions for each joint"
+          additionalProperties:
+            type: object
+            required: [x, y, z]
+            properties:
+              x: {type: number, description: "X position (meters)"}
+              y: {type: number, description: "Y position (meters)"}
+              z: {type: number, description: "Z position (meters)"}
+        confidence:
+          type: object
+          description: "Per-joint confidence (0.0-1.0)"
+          additionalProperties: {type: number, minimum: 0, maximum: 1}
+        tracked_users:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: "Number of users being tracked"
+
+  workshop.sensors.kinect.gesture:
+    producer: kinect-hub
+    consumers: [action-mapper, vessel, viewshift, wled-controller]
+    description: "Detected gesture event"
+    schema:
+      type: object
+      required: [gesture, confidence, timestamp]
+      properties:
+        gesture:
+          type: string
+          enum: [hand_raised, hand_lowered, pointing, wave, pose_confirmed, pose_unknown]
+          description: "Type of gesture detected"
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: "Confidence of detection (0.0-1.0)"
+        joint_positions:
+          type: object
+          additionalProperties: {type: number}
+          description: "Optional: relevant joint positions"
+        user_id:
+          type: integer
+          description: "Which tracked user performed the gesture"
+        timestamp:
+          type: integer
+          description: "Unix timestamp (milliseconds)"
+
+  workshop.sensors.kinect.confidence:
+    producer: kinect-hub
+    consumers: [vessel, diagnostic-apps]
+    description: "Overall sensor health and confidence"
+    schema:
+      type: object
+      required: [overall_confidence, timestamp]
+      properties:
+        overall_confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: "Overall tracking confidence"
+        usb_connected:
+          type: boolean
+        frame_rate:
+          type: number
+          minimum: 0
+          maximum: 30
+          description: "Current frames per second"
+        depth_quality:
+          type: number
+          minimum: 0
+          maximum: 1
+        skeleton_tracking_state:
+          type: string
+          enum: [not_tracked, inferred, tracked]
+        timestamp:
+          type: integer
+
+  # ── DISPLAY / SCENE ─────────────────────────────────────────────────────
+
+  workshop.display.scene_active:
+    producer: viewshift
+    consumers: [vessel, wled-controller, diagnostic-apps]
+    description: "Notification that a display scene was activated"
+    schema:
+      type: object
+      required: [scene_name, timestamp]
+      properties:
+        scene_name:
+          type: string
+          description: "Name of activated scene (e.g., 'focus', 'ultrawide')"
+        displays_active:
+          type: array
+          items: {type: string}
+          description: "List of active display names"
+        ir_actions_executed:
+          type: array
+          items: {type: string}
+          description: "IR commands sent (if any)"
+        timestamp:
+          type: integer
+
+  workshop.display.brightness_changed:
+    producer: viewshift
+    consumers: [vessel, wled-controller]
+    description: "Display brightness adjustment"
+    schema:
+      type: object
+      required: [brightness, timestamp]
+      properties:
+        brightness:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: "Brightness percentage"
+        display_name:
+          type: string
+        timestamp:
+          type: integer
+
+  # ── ACTIONS / INPUTS ────────────────────────────────────────────────────
+
+  workshop.input.gesture.action:
+    producer: action-mapper
+    consumers: [viewshift, vessel, wled-controller, irnode, custom-apps]
+    description: "Mapped gesture action (gesture -> action binding)"
+    schema:
+      type: object
+      required: [source_gesture, target_action, timestamp]
+      properties:
+        source_gesture:
+          type: string
+          description: "Source gesture type (e.g., 'workshop.sensors.kinect.gesture')"
+        target_action:
+          type: object
+          description: "Action to execute"
+          required: [type]
+          properties:
+            type:
+              type: string
+              enum: [http, mqtt, vessel-skill, ir-command]
+            endpoint:
+              type: string
+              description: "For HTTP actions: endpoint URL"
+            payload:
+              type: object
+              description: "Action payload"
+        condition:
+          type: object
+          description: "Optional: condition that must be met"
+          properties:
+            gesture:
+              type: string
+            confidence_min:
+              type: number
+              minimum: 0
+              maximum: 1
+        timestamp:
+          type: integer
+
+  workshop.input.button.pressed:
+    producer: physical-nodes
+    consumers: [viewshift, vessel, wled-controller, action-mapper]
+    description: "Physical button press event (for future CAN nodes)"
+    schema:
+      type: object
+      required: [button_id, timestamp]
+      properties:
+        button_id:
+          type: string
+          description: "Button identifier (e.g., 'basement_override')"
+        press_duration_ms:
+          type: integer
+          minimum: 0
+          description: "How long button was held"
+        timestamp:
+          type: integer
+
+  # ── LIGHTS ──────────────────────────────────────────────────────────────
+
+  workshop.lights.wled.state:
+    producer: wled-controller
+    consumers: [vessel, viewshift]
+    description: "WLED lighting state"
+    schema:
+      type: object
+      required: [scene, timestamp]
+      properties:
+        scene:
+          type: string
+          description: "Active lighting scene (idle, focus, alert, etc.)"
+        brightness:
+          type: integer
+          minimum: 0
+          maximum: 255
+        color:
+          type: array
+          items: {type: integer, minimum: 0, maximum: 255}
+          minItems: 3
+          maxItems: 3
+          description: "[R, G, B] color"
+        timestamp:
+          type: integer
+
+  # ── IR COMMANDS ──────────────────────────────────────────────────────────
+
+  workshop.ir.command:
+    producer: action-mapper, viewshift
+    consumers: [irnode]
+    description: "IR command to send"
+    schema:
+      type: object
+      required: [device, command, timestamp]
+      properties:
+        device:
+          type: string
+          description: "Target device (e.g., 'tv', 'amplifier')"
+        command:
+          type: string
+          description: "Command name (e.g., 'power_on', 'volume_up')"
+        repeat:
+          type: integer
+          minimum: 1
+          default: 1
+        timestamp:
+          type: integer
+
+  workshop.ir.status:
+    producer: irnode
+    consumers: [viewshift, diagnostic-apps]
+    description: "IR blaster status update"
+    schema:
+      type: object
+      required: [status, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ready, sending, error, offline]
+        last_command:
+          type: string
+        error_message:
+          type: string
+        timestamp:
+          type: integer
+
+  # ── VOICE / COMMANDS ────────────────────────────────────────────────────
+
+  workshop.voice.command:
+    producer: vessel
+    consumers: [viewshift, wled-controller, custom-apps]
+    description: "Voice-recognized command from Vessel"
+    schema:
+      type: object
+      required: [intent, timestamp]
+      properties:
+        intent:
+          type: string
+          description: "Recognized intent (e.g., 'switch_to_focus')"
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        raw_text:
+          type: string
+          description: "Original transcribed text"
+        parameters:
+          type: object
+          description: "Intent parameters"
+        timestamp:
+          type: integer
+
+  # ── STATUS / DIAGNOSTIC ─────────────────────────────────────────────────
+
+  workshop.system.status:
+    producer: any-service
+    consumers: [vessel, diagnostic-apps]
+    description: "Service health/status report"
+    schema:
+      type: object
+      required: [service, status, timestamp]
+      properties:
+        service:
+          type: string
+          description: "Service name (e.g., 'kinect-hub', 'viewshift')"
+        status:
+          type: string
+          enum: [healthy, degraded, offline, error]
+        uptime_seconds:
+          type: integer
+        last_message:
+          type: string
+        error:
+          type: string
+        timestamp:
+          type: integer

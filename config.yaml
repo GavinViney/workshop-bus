@@ -1,0 +1,24 @@
+# Workshop Bus Configuration
+
+mqtt:
+  broker: "localhost"
+  port: 1883
+  keepalive: 60
+
+bus:
+  state_retention_ms: 5000  # Keep state for 5 seconds before expiring
+  max_queue_size: 1000      # Max messages in delivery queue
+  thread_pool_size: 4       # Background delivery threads
+
+schema:
+  file: "workshop_schema.yaml"
+  validate_strict: false    # Allow invalid messages for now (debug mode)
+
+http:
+  host: "localhost"
+  port: 8000
+  enable_state_endpoint: true
+
+logging:
+  level: "DEBUG"
+  format: "[%(asctime)s] %(name)s - %(levelname)s: %(message)s"
